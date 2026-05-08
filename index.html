@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>易経 卦計算 完全版</title>
+
+<style>
+body{
+  font-family:sans-serif;
+  text-align:center;
+  background:#f7f7f7;
+  padding:20px;
+}
+
+.section{
+  background:white;
+  max-width:900px;
+  margin:20px auto;
+  padding:20px;
+  border-radius:16px;
+  box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+.box{
+  margin:10px;
+  padding:10px;
+  background:#fafafa;
+  border-radius:10px;
+}
+
+button{
+  font-size:18px;
+  padding:12px 24px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:#4a90e2;
+  color:white;
+  margin:10px;
+}
+
+button:hover{
+  opacity:0.9;
+}
+
+.result{
+  font-size:22px;
+  margin-top:20px;
+  font-weight:bold;
+  line-height:1.8;
+}
+
+.output{
+  margin-top:15px;
+  line-height:1.8;
+  font-size:18px;
+}
+
+.coinLine{
+  background:#f0f8ff;
+  margin:6px auto;
+  padding:8px;
+  border-radius:8px;
+  max-width:500px;
+}
+
+.copyArea{
+  margin-top:25px;
+  padding:15px;
+  background:#fff8e8;
+  border-radius:12px;
+}
+
+textarea{
+  width:90%;
+  max-width:700px;
+  height:120px;
+  font-size:18px;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid #ccc;
+  resize:none;
+}
+
+.copyButton{
+  background:#28a745;
+}
+
+.copyButton:hover{
+  background:#218838;
+}
+
+.success{
+  color:#28a745;
+  font-weight:bold;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="section">
+
+  <h2>🪙 三枚コイン占い</h2>
+
+  <p>
+    コインを6回投げて、易の卦を自動生成します。
+  </p>
+
+  <button onclick="throwCoins()">
+    コインを6回振る
+  </button>
+
+  <div class="output" id="coinResult"></div>
+
+</div>
+
+<div class="section">
+
+<h1>易経 卦計算</h1>
+
+<div id="inputs"></div>
+
+<button onclick="calc()">スタート</button>
+
+<div class="result" id="result"></div>
+
+<div class="copyArea">
+
+  <h2>📋 コピー用テキスト</h2>
+
+  <textarea id="copyText" readonly></textarea>
+  <br>
+
+  <button class="copyButton" onclick="copyResult()">
+    結果をコピー
+  </button>
+
+  <div class="success" id="copySuccess"></div>
+
+</div>
+
+</div>
+
+<script>
+
+// 八卦
+function trigram(lines){
+  return {
+    "111":"乾",
+    "110":"兌",
+    "101":"離",
+    "100":"震",
+    "011":"巽",
+    "010":"坎",
+    "001":"艮",
+    "000":"坤"
+  }[lines.join("")];
+}
+
+// 64卦
+const hexMap = {
+
+"乾乾":"乾為天","坤坤":"坤為地","坎坎":"坎為水","離離":"離為火",
+"震震":"震為雷","艮艮":"艮為山","巽巽":"巽為風","兌兌":"兌為沢",
+
+"坎乾":"水天需","乾坎":"天水訟","艮坎":"山水蒙","坎艮":"水山蹇",
+"震坎":"雷水解","坎震":"水雷屯","巽坎":"風水渙","坎巽":"水風井",
+"離坎":"火水未済","坎離":"水火既済","兌坎":"沢水困","坎兌":"水沢節",
+"坤坎":"地水師","坎坤":"水地比","乾坤":"天地否","坤乾":"地天泰",
+
+"艮乾":"山天大畜","乾艮":"天山遯","震乾":"雷天大壮","乾震":"天雷无妄",
+"巽乾":"風天小畜","乾巽":"天風姤","離乾":"火天大有","乾離":"天火同人",
+"兌乾":"沢天夬","乾兌":"天沢履",
+
+"艮坤":"山地剥","坤艮":"地山謙","震坤":"雷地豫","坤震":"地雷復",
+"巽坤":"風地観","坤巽":"地風升","離坤":"火地晋","坤離":"地火明夷",
+"兌坤":"沢地萃","坤兌":"地沢臨",
+
+"艮震":"山雷頤","震艮":"雷山小過","巽震":"風雷益","震巽":"雷風恒",
+"離震":"火雷噬嗑","震離":"雷火豊","兌震":"沢雷随","震兌":"雷沢帰妹",
+
+"艮巽":"山風蠱","巽艮":"風山漸","離巽":"火風鼎","巽離":"風火家人",
+"兌巽":"沢風大過","巽兌":"風沢中孚",
+
+"艮離":"山火賁","離艮":"火山旅","兌離":"沢火革","離兌":"火沢睽",
+"艮兌":"山沢損","兌艮":"沢山咸"
+};
+
+// UI生成
+let container = document.getElementById("inputs");
+
+for(let i=6;i>=1;i--){
+
+  let div = document.createElement("div");
+
+  div.className = "box";
+
+  div.innerHTML = `
+    第${i}爻：
+    <label><input type="radio" name="l${i}" value="少陽">少陽</label>
+    <label><input type="radio" name="l${i}" value="少陰">少陰</label>
+    <label><input type="radio" name="l${i}" value="老陽">老陽</label>
+    <label><input type="radio" name="l${i}" value="老陰">老陰</label>
+  `;
+
+  container.appendChild(div);
+}
+
+// コイン占い
+function throwCoins(){
+
+  let resultHTML = "";
+
+  for(let i=6;i>=1;i--){
+
+    let coins = [];
+
+    for(let j=0;j<3;j++){
+
+      let coin = Math.random() < 0.5 ? "表" : "裏";
+
+      coins.push(coin);
+    }
+
+    let score = coins.reduce((sum,c)=>{
+      return sum + (c==="表" ? 3 : 2);
+    },0);
+
+    let type = "";
+
+    if(score === 9){
+      type = "老陽";
+    }else if(score === 8){
+      type = "少陰";
+    }else if(score === 7){
+      type = "少陽";
+    }else if(score === 6){
+      type = "老陰";
+    }
+
+    // 自動選択
+    let radio = document.querySelector(
+      `input[name="l${i}"][value="${type}"]`
+    );
+
+    if(radio){
+      radio.checked = true;
+    }
+
+    resultHTML += `
+      <div class="coinLine">
+        第${i}爻：
+        ${coins.join("＋")}
+        → <strong>${type}</strong>
+      </div>
+    `;
+  }
+
+  document.getElementById("coinResult").innerHTML = resultHTML;
+
+  calc();
+}
+
+// 計算
+function calc(){
+
+  let lines = [];
+
+  for(let i=1;i<=6;i++){
+
+    let v = document.querySelector(`input[name="l${i}"]:checked`);
+
+    if(!v){
+      alert("全部選んでください");
+      return;
+    }
+
+    lines.push(
+      v.value==="少陽" || v.value==="老陽"
+      ? 1
+      : 0
+    );
+  }
+
+  // 本卦
+  let lower = trigram(lines.slice(0,3));
+  let upper = trigram(lines.slice(3,6));
+
+  let main = hexMap[upper + lower] || "不明";
+
+  // 之卦
+  let changed = [...lines];
+
+  for(let i=0;i<6;i++){
+
+    let v = document.querySelector(
+      `input[name="l${i+1}"]:checked`
+    ).value;
+
+    if(v==="老陽") changed[i]=0;
+    if(v==="老陰") changed[i]=1;
+  }
+
+  let future = hexMap[
+    trigram(changed.slice(3,6)) +
+    trigram(changed.slice(0,3))
+  ] || "不明";
+
+  // 裏卦
+  let reverse = lines.map(v => v===1 ? 0 : 1);
+
+  let ura = hexMap[
+    trigram(reverse.slice(3,6)) +
+    trigram(reverse.slice(0,3))
+  ] || "不明";
+
+  // 綜卦
+  let flip = [...lines].reverse();
+
+  let sou = hexMap[
+    trigram(flip.slice(3,6)) +
+    trigram(flip.slice(0,3))
+  ] || "不明";
+
+  // 互卦
+  let go = [
+    lines[1],
+    lines[2],
+    lines[3],
+    lines[2],
+    lines[3],
+    lines[4]
+  ];
+
+  let ko = hexMap[
+    trigram(go.slice(3,6)) +
+    trigram(go.slice(0,3))
+  ] || "不明";
+
+  // 表示
+  document.getElementById("result").innerHTML = `
+    ☆本卦：${main}<br>
+    ☆之卦：${future}<br>
+    ☆裏卦：${ura}<br>
+    ☆綜卦：${sou}<br>
+    ☆互卦：${ko}
+  `;
+
+  // コピー用テキスト
+  const copyString =
+`☆本卦：${main}
+☆之卦：${future}
+☆裏卦：${ura}
+☆綜卦：${sou}
+☆互卦：${ko}`;
+
+  document.getElementById("copyText").value = copyString;
+}
+
+// コピー
+function copyResult(){
+
+  let text = document.getElementById("copyText");
+
+  text.select();
+  text.setSelectionRange(0,99999);
+
+  navigator.clipboard.writeText(text.value);
+
+  document.getElementById("copySuccess").innerHTML =
+    "✅ コピーしました！";
+}
+
+</script>
+
+</body>
+</html>
